@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 
-IMAGE="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT}/${AR_REPO}/${SERVICE_NAME}:${CIRCLE_SHA1}"
+IMAGE="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT}/${AR_REPO}/${SERVICE_NAME}:${GITHUB_SHA}"
 
 gcloud builds submit \
     --project="$GCP_PROJECT" \

@@ -1,0 +1,91 @@
+name: deploy
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+# A new push replaces the pending run, never the running one. main only moves forward, so the
+# run that survives deploys a commit that contains the skipped one.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+defaults:
+  run:
+    # google-github-actions/auth writes the WIF credential to the workspace root. Checking out
+    # into a subdirectory keeps it out of the source that `gcloud builds submit` uploads.
+    working-directory: repo
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    needs: test
+    # The template and apps without infra yet have no deployer SA: skip instead of failing.
+    if: vars.GCP_DEPLOYER_SA != ''
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 30
+    # The deployer SA only trusts this repo on refs/heads/main with environment production.
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: repo
+          persist-credentials: false
+
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOYER_SA }}
+
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+
+      # After auth: it exports GCP_PROJECT as the deployer SA's project, and the scripts need the app's.
+      - name: Export repository variables
+        env:
+          VARS_JSON: ${{ toJSON(vars) }}
+        run: jq -r 'to_entries[] | "\(.key)<<__VAR__\n\(.value)\n__VAR__"' <<< "$VARS_JSON" >> "$GITHUB_ENV"
+
+      - name: Build image
+        run: sh ./build_prd.sh
+
+  deploy:
+    needs: build
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 30
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: repo
+          persist-credentials: false
+
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOYER_SA }}
+
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+
+      - name: Export repository variables
+        env:
+          VARS_JSON: ${{ toJSON(vars) }}
+        run: jq -r 'to_entries[] | "\(.key)<<__VAR__\n\(.value)\n__VAR__"' <<< "$VARS_JSON" >> "$GITHUB_ENV"
+
+      - name: Migrate
+        if: hashFiles('repo/deploy_migrate.sh') != ''
+        run: sh ./deploy_migrate.sh
+
+      - name: Deploy to Cloud Run
+        run: sh ./deploy_prd.sh

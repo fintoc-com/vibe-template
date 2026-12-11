@@ -6,7 +6,7 @@ if ! ls drizzle/*.sql >/dev/null 2>&1; then
   exit 0
 fi
 
-IMAGE="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT}/${AR_REPO}/${SERVICE_NAME}:${CIRCLE_SHA1}"
+IMAGE="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT}/${AR_REPO}/${SERVICE_NAME}:${GITHUB_SHA}"
 
 gcloud run jobs deploy "$CR_MIGRATE_JOB" \
     --project="$GCP_PROJECT" \

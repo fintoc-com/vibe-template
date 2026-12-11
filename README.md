@@ -65,3 +65,28 @@ En un archivo `.env`, puedes agregar configuración extra.
 `postgresql://postgres:postgres@localhost:5432/postgres`
 
 (Coincide con `compose.yaml`.)
+
+## Despliegue
+
+La app se despliega a Cloud Run con GitHub Actions. En cada PR corre `.github/workflows/ci.yml` (lint, build y `check:deploy`); cada merge a `main` corre `.github/workflows/deploy.yml`: `test → build → migrate → deploy`.
+
+Los jobs corren en runners de Blacksmith, que solo toman repos agregados a la instalación de su GitHub App. **Al crear el repo desde la plantilla**, pide en **#dev-infra** que lo agreguen; si no, los tests de cada PR quedan en cola sin runner.
+
+Una app nueva creada desde esta plantilla no despliega hasta que infraestructura la configure; mientras tanto, un merge a `main` solo corre los tests. Para habilitar el deploy, pide en **#dev-infra**:
+
+1. Los recursos de GCP de la app en underworld-tf, con el binding de Workload Identity para GitHub Actions: módulo `circleci/project-wif` con `github_repository_id` (el ID sale de `gh api repos/fintoc-com/<repo> --jq .id`).
+2. Las variables del repo en GitHub (Settings → Secrets and variables → Actions → Variables):
+
+    | Variable | Valor |
+    |---|---|
+    | `GCP_WIF_PROVIDER` | Provider de Workload Identity de GitHub Actions |
+    | `GCP_DEPLOYER_SA` | SA que despliega la app |
+    | `GCP_PROJECT`, `GCP_REGION` | Proyecto y región de GCP |
+    | `AR_REPO` | Repositorio de Artifact Registry |
+    | `SERVICE_NAME` | Servicio de Cloud Run |
+    | `CR_BUILD_SA` | SA de Cloud Build |
+    | `CR_MIGRATE_JOB` | Job de Cloud Run que corre las migraciones |
+    | `CR_DOPPLER_SECRET` | Secreto de Secret Manager con el blob de Doppler |
+
+
+Los jobs de GCP corren con `environment: production`: la SA solo acepta tokens de `main` con ese environment.
