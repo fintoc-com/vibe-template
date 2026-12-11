@@ -28,15 +28,20 @@ Dedúcelo del código; no le pidas estos detalles técnicos al usuario.
 
 ## Antes de pedirlo
 
-Dos cosas bloquean el despliegue:
+Tres cosas bloquean el despliegue:
 
-- **El repo tiene que vivir en la organización `fintoc-com`.** Desde un repo personal, CircleCI no lo encuentra y el pipeline nunca se configura.
+- **El repo tiene que vivir en la organización `fintoc-com`.** La identidad de GCP se ata al ID del repo en esa organización y los runners de Blacksmith solo corren en repos de ella; desde un repo personal el deploy nunca se configura.
+- **El repo tiene que estar en la instalación de la GitHub App de Blacksmith**, que corre los jobs de GitHub Actions. Si los tests de sus PRs quedan en cola sin empezar, falta esto; pídelo en #dev-infra apenas se crea el repo, aunque todavía no quiera desplegar.
 - **Si la app usa base de datos, el nombre del servicio no puede pasar de 15 caracteres.** GCP rechaza nombres de SA de más de 30. El repo puede conservar su nombre.
 
 ## Cómo pedirlo
 
-Pídele al usuario que escriba en el canal de Slack **#dev-infra** para desplegar su app, comparta el repositorio y mencione esa lista. Entrégasela lista para copiar y pegar.
+Pídele al usuario que escriba en el canal de Slack **#dev-infra** para desplegar su app, comparta el repositorio y mencione esa lista. Entrégasela lista para copiar y pegar, junto con el ID del repo (`gh api repos/fintoc-com/<repo> --jq .id`) y estos pedidos:
+
+- Los recursos de GCP de la app en underworld-tf, con el binding de Workload Identity para GitHub Actions (módulo `circleci/project-wif` con `github_repository_id`).
+- Las variables del repo en GitHub (Settings → Secrets and variables → Actions → Variables): `GCP_WIF_PROVIDER`, `GCP_DEPLOYER_SA`, `GCP_PROJECT`, `GCP_REGION`, `AR_REPO`, `SERVICE_NAME`, `CR_BUILD_SA`, `CR_MIGRATE_JOB` y `CR_DOPPLER_SECRET`.
+- Agregar el repo a la instalación de la GitHub App de Blacksmith, si todavía no está.
 
 ## Qué pasa después
 
-El equipo configura el repo en CircleCI y los recursos en GCP. Desde ahí, cada merge a `main` despliega solo (`test → build → migrate → deploy`). Mientras el repo no esté configurado, el pipeline no se gatilla, así que es seguro durante el desarrollo.
+El equipo crea los recursos en GCP y setea las variables del repo. Desde ahí, cada merge a `main` despliega solo con GitHub Actions (`test → build → migrate → deploy`, en `.github/workflows/deploy.yml`). Mientras `GCP_DEPLOYER_SA` no esté seteada, un merge a `main` solo corre los tests y se salta el deploy, así que es seguro durante el desarrollo.
