@@ -41,6 +41,7 @@ Pídele al usuario que escriba en el canal de Slack **#dev-infra** para desplega
 - Los recursos de GCP de la app en underworld-tf, con el binding de Workload Identity para GitHub Actions (módulo `circleci/project-wif` con `github_repository_id`).
 - Las variables del repo en GitHub (Settings → Secrets and variables → Actions → Variables): `GCP_WIF_PROVIDER`, `GCP_DEPLOYER_SA`, `GCP_PROJECT`, `GCP_REGION`, `AR_REPO`, `SERVICE_NAME`, `CR_BUILD_SA`, `CR_MIGRATE_JOB` y `CR_DOPPLER_SECRET`.
 - Agregar el repo a la instalación de la GitHub App de Blacksmith, si todavía no está.
+- Registrar la app en Hive como `github_actions_deploy`.
 
 ## Qué pasa después
 

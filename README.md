@@ -88,5 +88,6 @@ Una app nueva creada desde esta plantilla no despliega hasta que infraestructura
     | `CR_MIGRATE_JOB` | Job de Cloud Run que corre las migraciones |
     | `CR_DOPPLER_SECRET` | Secreto de Secret Manager con el blob de Doppler |
 
+3. Registrar la app en Hive como `github_actions_deploy`, para que vea los deploys que le avisa `deploy.yml`.
 
 Los jobs de GCP corren con `environment: production`: la SA solo acepta tokens de `main` con ese environment.
